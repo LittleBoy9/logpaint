@@ -28,6 +28,7 @@ Custom log levels, timestamps, level filtering, and runtime switching — all in
 - [Log Level Filtering](#log-level-filtering)
 - [Custom Levels](#custom-levels)
 - [Runtime Level Switching](#runtime-level-switching)
+- [Output Streams & Colors](#output-streams--colors)
 - [CommonJS Usage](#commonjs-usage)
 - [Available Colors](#available-colors)
 - [API Reference](#api-reference)
@@ -101,12 +102,14 @@ log.debug('Request payload: { id: 42 }');
 Output (colors rendered in your terminal):
 
 ```
-[INFO]    Server started on port 3000
+[INFO] Server started on port 3000
 [SUCCESS] Database connected
-[WARN]    Deprecated API endpoint used
-[ERROR]   Failed to read config file
-[DEBUG]   Request payload: { id: 42 }
+[WARN] Deprecated API endpoint used
+[ERROR] Failed to read config file
+[DEBUG] Request payload: { id: 42 }
 ```
+
+`warn` and `error` go to stderr, the rest to stdout. See [Output Streams & Colors](#output-streams--colors).
 
 ---
 
@@ -219,6 +222,39 @@ log.error('Visible');       // shown
 
 ---
 
+## Output Streams & Colors
+
+`debug`, `info` and `success` are written to **stdout**; `warn` and `error` to **stderr**, the same split as `console.log` / `console.error`. So `node app.js 2> errors.log` captures only the problems, and process managers and CI systems can tell errors apart. Custom levels follow their priority: 2 (warn) and above go to stderr. Override per level with `stream`:
+
+```js
+const log = createLogger({
+  levels: {
+    audit: { color: 'brightYellow', priority: 3 },                  // stderr (priority ≥ 2)
+    trace: { color: 'blue', priority: 3, stream: 'stdout' },        // forced to stdout
+  },
+});
+```
+
+Colors are **on only when the output is a terminal**. Piped into a file, `grep`, a log collector or CI, lines come out as plain text with no escape codes. Each stream is decided on its own, so `node app.js > out.log` writes a plain file while errors still show in color in your terminal.
+
+The usual environment variables are honoured, in this order:
+
+| Variable | Effect |
+|---|---|
+| `FORCE_COLOR` | Colors on, even through a pipe (`FORCE_COLOR=0` turns them off) |
+| `NO_COLOR` / `NODE_DISABLE_COLORS` | Colors off |
+| `TERM=dumb` | Colors off |
+
+Or decide in code with the `colors` option, which overrides all of the above:
+
+```js
+createLogger({ colors: false }); // never color
+createLogger({ colors: true });  // always color
+createLogger({ colors: 'auto' }); // default
+```
+
+---
+
 ## CommonJS Usage
 
 logpaint ships both ESM and CJS builds. Use `require()` if you're not using ES modules.
@@ -266,6 +302,7 @@ Creates and returns a logger instance. All built-in level methods and any custom
 | `timestamp` | `boolean`                                  | `false`     | Prepend `YYYY-MM-DD HH:MM:SS` to each log |
 | `minLevel`  | `string`                                   | `undefined` | Minimum priority level to display        |
 | `levels`    | `Record<string, ANSIColor \| LevelConfig>` | `undefined` | Custom levels to add alongside built-ins |
+| `colors`    | `boolean \| 'auto'`                        | `'auto'`    | Color output: auto-detect per stream, or force on/off |
 
 #### LevelConfig
 
@@ -274,6 +311,7 @@ Creates and returns a logger instance. All built-in level methods and any custom
 | `color`    | `ANSIColor` | required               | ANSI color name for this level       |
 | `prefix`   | `string`    | level name (uppercase) | Label shown in brackets, e.g. `[DB]` |
 | `priority` | `number`    | `1`                    | Priority used for `minLevel` filtering |
+| `stream`   | `'stdout' \| 'stderr'` | `'stderr'` if priority ≥ 2, else `'stdout'` | Where this level is written |
 
 #### Logger Methods
 
@@ -282,8 +320,8 @@ Creates and returns a logger instance. All built-in level methods and any custom
 | `log.debug(...args)`  | Log at debug level (priority 0)          |
 | `log.info(...args)`   | Log at info level (priority 1)           |
 | `log.success(...args)`| Log at success level (priority 1)        |
-| `log.warn(...args)`   | Log at warn level (priority 2)           |
-| `log.error(...args)`  | Log at error level (priority 3)          |
+| `log.warn(...args)`   | Log at warn level (priority 2), to stderr |
+| `log.error(...args)`  | Log at error level (priority 3), to stderr |
 | `log.setLevel(level)` | Change minimum log level at runtime      |
 
 ---

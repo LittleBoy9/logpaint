@@ -24,7 +24,8 @@
   ],
   "scripts": {
     "build": "tsup src/index.ts --format cjs,esm --dts --clean",
-    "test": "node test.mjs"
+    "test": "npm run build && node --test 'tests/*.test.mjs'",
+    "demo": "node test.mjs"
   },
   "keywords": [
     "logger",
